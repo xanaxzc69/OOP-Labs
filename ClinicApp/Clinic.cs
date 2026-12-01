@@ -56,6 +56,10 @@ public class Clinic
     // й в аналітики, — три менеджери.
     public ReportManager Reports { get; }
 
+    // Задача 6 (Lab15): фасад «фільтр -> дія». Живе разом із клінікою,
+    // тому між запусками його треба очищати через Reset().
+    public AppointmentPipeline Pipeline { get; }
+
     public Clinic(string name)
     {
         Name = name;
@@ -75,6 +79,7 @@ public class Clinic
         Passport = new PatientPassportWriter(this);
         Tracker = new SessionEventTracker(this);
         Reports = new ReportManager(Appointments, Doctors, Patients);
+        Pipeline = new AppointmentPipeline();
 
         // Задача 2 (Lab13): підписка — остання дія конструктора.
         // Раніше неможливо: менеджери й журнал ще не створені.

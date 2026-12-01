@@ -6,6 +6,7 @@ using System.Text;
 using ClinicApp.Comparators;
 using ClinicApp.Enums;
 using ClinicApp.Events;
+using ClinicApp.Extensions;
 using ClinicApp.Interfaces;
 using ClinicApp.Managers;
 using ClinicApp.Models;
@@ -500,7 +501,8 @@ class Program
             Console.WriteLine("9. Плани лікування — рефлексія, атрибути");
             Console.WriteLine("10. Файли — журнал, звіти, імпорт, сесія");
             Console.WriteLine("11. Звіти — запити LINQ по клініці");
-            Console.WriteLine("12. Розклад на дату — прийоми на обраний день");
+            Console.WriteLine("12. Фільтри — Func, Action, Pipeline");
+            Console.WriteLine("13. Розклад на дату — прийоми на обраний день");
             Console.WriteLine("0. Вихід");
             string choice = ReadText("Ваш вибір: ");
             if (inputClosed) return;
@@ -528,8 +530,153 @@ class Program
             else if (choice == "9") TreatmentPlansMenu(clinic);
             else if (choice == "10") FilesMenu();
             else if (choice == "11") ReportsMenu(clinic);
-            else if (choice == "12") ScheduleMenu();
+            else if (choice == "12") FunctionalMenu(clinic);
+            else if (choice == "13") ScheduleMenu();
             else Console.WriteLine("Невідомий пункт меню.");
+        }
+    }
+
+    // ===== Задача 6 (Lab15). Підменю «Фільтри» =====
+    //
+    // Меню демонструє кожен інструмент лаби на справжніх даних:
+    // методи розширення, збірку умов, набір дій і фасад.
+    static void FunctionalMenu(Clinic clinic)
+    {
+        while (true)
+        {
+            Console.WriteLine();
+            Console.WriteLine("--- Фільтри ---");
+            Console.WriteLine("1. Неоплачені прийоми і загальна сума");
+            Console.WriteLine("2. Майбутні записи дорожчі за N грн");
+            Console.WriteLine("3. Повнолітні пацієнти");
+            Console.WriteLine("4. Лікарі з хоч одним записом");
+            Console.WriteLine("5. Термінові І майбутні");
+            Console.WriteLine("6. Термінові АБО прострочені");
+            Console.WriteLine("7. Дві дії над кожним записом");
+            Console.WriteLine("8. Повний пайплайн: фільтр -> дія");
+            Console.WriteLine("0. Назад");
+            string choice = ReadText("Оберіть: ");
+            if (inputClosed || choice == "0") return;
+
+            Appointment[] all = clinic.Appointments.GetAll();
+
+            if (choice == "1")
+            {
+                // Ланцюг із методів розширення читається як речення
+                Appointment[] unpaid = all.Unpaid().ToArray();
+                PrintAppointments(unpaid, "Неоплачених прийомів немає.");
+                Console.WriteLine($"Загальна сума: {unpaid.TotalCost().ToString("F2")} грн");
+            }
+            else if (choice == "2")
+            {
+                int? threshold = ReadInt("Поріг, грн: ");
+                if (threshold == null) continue;   // некоректний ввід не валить програму
+
+                Appointment[] expensive = all.Upcoming().CostAbove(threshold.Value).ToArray();
+                PrintAppointments(expensive, $"Майбутніх записів дорожчих за {threshold.Value} грн немає.");
+            }
+            else if (choice == "3")
+            {
+                Patient[] adults = clinic.Patients.GetAll().Adults().ToArray();
+                if (adults.Length == 0)
+                {
+                    Console.WriteLine("Повнолітніх пацієнтів немає.");
+                    continue;
+                }
+                for (int i = 0; i < adults.Length; i++)
+                {
+                    Console.WriteLine($"  {i + 1}. {adults[i]}");
+                }
+            }
+            else if (choice == "4")
+            {
+                // Колекція прийомів передається параметром — метод
+                // розширення не знає, звідки вона взялася
+                Doctor[] busy = clinic.Doctors.GetAll().WithAppointments(all).ToArray();
+                if (busy.Length == 0)
+                {
+                    Console.WriteLine("Жоден лікар ще не має записів.");
+                    continue;
+                }
+                for (int i = 0; i < busy.Length; i++)
+                {
+                    Console.WriteLine($"  {i + 1}. {busy[i].FullName}");
+                }
+            }
+            else if (choice == "5")
+            {
+                // Дві умови, складені через «і»
+                AppointmentFilter filter = new AppointmentFilter()
+                    .Add(a => a is UrgentAppointment)
+                    .And(a => a.IsUpcoming);
+
+                PrintAppointments(filter.Apply(all).ToArray(),
+                                  "Термінових майбутніх записів немає.");
+            }
+            else if (choice == "6")
+            {
+                // Ті самі частини, але складені через «або» — записів
+                // має бути більше, ніж у попередньому пункті
+                AppointmentFilter filter = new AppointmentFilter()
+                    .Add(a => a is UrgentAppointment)
+                    .Or(a => a.ScheduledAt < DateTime.Now && !a.IsCancelled && !a.IsPaid);
+
+                PrintAppointments(filter.Apply(all).ToArray(),
+                                  "Термінових і прострочених записів немає.");
+            }
+            else if (choice == "7")
+            {
+                // Дві дії, поєднані в одну: вивід на екран і запис у журнал
+                AppointmentProcessor processor = new AppointmentProcessor();
+                processor.Combine(
+                    a => Console.WriteLine($"  {a}"),
+                    a => clinic.Logger.LogInfo($"Перегляд запису #{a.Id} через меню «Фільтри»"));
+
+                if (all.Length == 0)
+                {
+                    Console.WriteLine("Записів немає.");
+                    continue;
+                }
+                processor.Execute(all);
+                Console.WriteLine($"Оброблено записів: {all.Length}. Усі дії продубльовано в журнал.");
+            }
+            else if (choice == "8")
+            {
+                // Пайплайн — властивість клініки, тому зберігає умови
+                // між викликами. Без Reset умови попереднього запуску
+                // наклалися б на цей.
+                clinic.Pipeline.Reset();
+
+                int processed = clinic.Pipeline
+                    .Filter(a => !a.IsPaid)
+                    .Filter(a => !a.IsCancelled)
+                    .Then(a => Console.WriteLine($"  {a}"))
+                    .Execute(all);
+
+                if (processed == 0)
+                {
+                    Console.WriteLine("Жоден запис не підійшов під умови.");
+                }
+                Console.WriteLine($"Оброблено: {processed} записів.");
+            }
+            else
+            {
+                Console.WriteLine("Невідомий пункт меню.");
+            }
+        }
+    }
+
+    // Спільний вивід списку прийомів для підменю «Фільтри»
+    static void PrintAppointments(Appointment[] list, string emptyMessage)
+    {
+        if (list.Length == 0)
+        {
+            Console.WriteLine(emptyMessage);
+            return;
+        }
+        for (int i = 0; i < list.Length; i++)
+        {
+            Console.WriteLine($"  {i + 1}. {list[i]}");
         }
     }
 
