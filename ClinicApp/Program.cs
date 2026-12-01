@@ -1027,9 +1027,9 @@ class Program
                 {
                     Patient patient = new Patient(firstName, lastName, dob.Value, bloodType.Value, phone);
                     patient.Email = email;
+                    // Задача 2 (Lab13): ручного логування тут більше немає —
+                    // PatientManager сам підніме подію PatientAdded
                     clinic.Patients.Add(patient);
-                    // Задача 1 (Lab12): успішна дія користувача йде в журнал
-                    clinic.Logger.LogInfo($"Додано пацієнта #{patient.Id}: {patient.FullName}");
                 }
                 catch (ArgumentOutOfRangeException ex)
                 {
@@ -1260,11 +1260,12 @@ class Program
                 // Задача 4: тривалість <= 0 кине виняток із сеттера Appointment
                 try
                 {
+                    // Задача 2 (Lab13): успішний запис логує підписник.
+                    // У журналі лишається тільки те, що подією не покрите, —
+                    // невдала спроба.
                     bool booked = clinic.Appointments.Book(patientId.Value, doctorId.Value,
                                                            date.Value.AddHours(hour.Value), duration.Value);
-                    if (booked)
-                        clinic.Logger.LogInfo($"Запис створено: пацієнт #{patientId.Value} -> лікар #{doctorId.Value}");
-                    else
+                    if (!booked)
                         clinic.Logger.LogWarning($"Запис не створено: пацієнт #{patientId.Value} або лікар #{doctorId.Value} не існує");
                 }
                 catch (ArgumentOutOfRangeException ex)
@@ -1286,7 +1287,6 @@ class Program
                 if (clinic.Appointments.Cancel(id.Value, reason))
                 {
                     Console.WriteLine("Запис скасовано.");
-                    clinic.Logger.LogInfo($"Запис #{id.Value} скасовано. Причина: {(reason.Length == 0 ? "не вказана" : reason)}");
                 }
                 else
                 {
@@ -1301,7 +1301,6 @@ class Program
                 if (clinic.Appointments.Complete(id.Value))
                 {
                     Console.WriteLine("Прийом завершено.");
-                    clinic.Logger.LogInfo($"Прийом #{id.Value} завершено");
                 }
                 else
                 {
@@ -1560,7 +1559,7 @@ class Program
             items[i] = appointments[i];
         }
 
-        int cancelled = AppointmentManager.CancelAll(items, reason);
+        int cancelled = clinic.Appointments.CancelAll(items, reason);
         Console.WriteLine($"Скасовано записів: {cancelled} з {items.Length}");
     }
 
@@ -1596,7 +1595,6 @@ class Program
                 if (clinic.Billing.Pay(id.Value))
                 {
                     Console.WriteLine("Запис оплачено.");
-                    clinic.Logger.LogInfo($"Оплата запису #{id.Value}");
                 }
                 else
                 {

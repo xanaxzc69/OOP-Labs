@@ -1,6 +1,7 @@
 using System;
 using System.IO;
 using System.Text;
+using ClinicApp.Events;
 
 namespace ClinicApp.Utils;
 
@@ -16,6 +17,9 @@ namespace ClinicApp.Utils;
 // це сталося і наскільки серйозно.
 public class ClinicLogger
 {
+    // Тека для термінових сповіщень (Задача 2, Lab13)
+    private const string AlertsDir = "alerts";
+
     // Шлях задається один раз у конструкторі й далі не змінюється
     private readonly string _logPath;
 
@@ -102,5 +106,67 @@ public class ClinicLogger
     public bool Exists()
     {
         return File.Exists(_logPath);
+    }
+
+    // =================================================================
+    //  Задача 2 (Lab13). Журнал як підписник
+    //
+    //  Раніше Program.cs після кожної дії сам викликав LogInfo. Варто
+    //  було забути один виклик у новому пункті меню — і дія не
+    //  потрапляла в журнал. Тепер навпаки: менеджери лише повідомляють,
+    //  що сталося, а журнал реагує сам. Забути вже неможливо.
+    //
+    //  Кожен обробник має стандартну сигнатуру (object sender, T e),
+    //  якої вимагає EventHandler<T>. Короткі обробники записані тілом-
+    //  виразом, бо вся їхня робота — скласти один рядок.
+    // =================================================================
+
+    public void OnPatientAdded(object sender, PatientEventArgs e)
+        => LogInfo($"Новий пацієнт #{e.PatientId}: {e.FullName}");
+
+    public void OnAppointmentBooked(object sender, AppointmentEventArgs e)
+        => LogInfo($"Запис #{e.AppointmentId} створено: пацієнт #{e.PatientId} → лікар #{e.DoctorId}");
+
+    public void OnAppointmentCancelled(object sender, AppointmentEventArgs e)
+        => LogInfo($"Запис #{e.AppointmentId} скасовано: {Describe(e.Notes)}");
+
+    public void OnAppointmentCompleted(object sender, AppointmentEventArgs e)
+        => LogInfo($"Прийом #{e.AppointmentId} завершено");
+
+    public void OnPaymentReceived(object sender, PaymentEventArgs e)
+        => LogInfo($"Оплата запису #{e.AppointmentId}: {e.Amount.ToString("F2")} грн");
+
+    public void OnPlanCompleted(object sender, TreatmentPlanEventArgs e)
+        => LogInfo($"План лікування #{e.PlanId} завершено: {e.Diagnosis}");
+
+    // Терміновий запис обробляється окремо від звичайного: у журналі він
+    // позначається рівнем WARN, щоб не губитися серед сотень INFO, і
+    // додатково дублюється в окремий файл термінових сповіщень за день.
+    public void OnUrgentAppointmentBooked(object sender, AppointmentEventArgs e)
+    {
+        string reason = Describe(e.Notes);
+
+        LogWarning($"ТЕРМІНОВИЙ запис #{e.AppointmentId}: {reason}");
+
+        WriteAlert($"Запис #{e.AppointmentId} | пацієнт #{e.PatientId} -> лікар #{e.DoctorId} | " +
+                   $"{e.ScheduledAt.ToString("dd.MM.yyyy HH:mm")} | {reason}");
+    }
+
+    // Окремий файл термінових сповіщень: alerts/urgent_yyyy-MM-dd.txt.
+    // Теку створюємо перед записом — CreateDirectory не кидає винятку,
+    // якщо вона вже існує.
+    private void WriteAlert(string message)
+    {
+        Directory.CreateDirectory(AlertsDir);
+
+        string path = Path.Combine(AlertsDir, $"urgent_{DateTime.Now.ToString("yyyy-MM-dd")}.txt");
+        string line = $"[{DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss")}] {message}";
+
+        File.AppendAllText(path, line + Environment.NewLine, Encoding.UTF8);
+    }
+
+    private static string Describe(string note)
+    {
+        return note == null || note.Length == 0 ? "причина не вказана" : note;
     }
 }

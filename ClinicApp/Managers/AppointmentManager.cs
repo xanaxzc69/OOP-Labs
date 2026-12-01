@@ -30,6 +30,16 @@ public class AppointmentManager
     // тому випадково стерти всіх підписників неможливо.
     public event EventHandler<AppointmentEventArgs> AppointmentBooked;
 
+    // Задача 2 (Lab13). Решта подій менеджера записів.
+    //
+    // UrgentAppointmentBooked піднімається ДОДАТКОВО до AppointmentBooked:
+    // терміновий запис — це теж запис, тому підписники, яким байдуже на
+    // терміновість, отримають його через загальну подію, а ті, кому
+    // терміновість важлива, підпишуться ще й на цю.
+    public event EventHandler<AppointmentEventArgs> UrgentAppointmentBooked;
+    public event EventHandler<AppointmentEventArgs> AppointmentCancelled;
+    public event EventHandler<AppointmentEventArgs> AppointmentCompleted;
+
     public int Count => _count;
 
     // Задача 3. Індексатор — доступ до запису за порядковим номером
@@ -64,7 +74,21 @@ public class AppointmentManager
     {
         if (!CanBook(patientId, doctorId)) return false;
 
-        return Register(new UrgentAppointment(patientId, doctorId, scheduledAt, urgencyNote, durationMinutes));
+        UrgentAppointment appointment = new UrgentAppointment(patientId, doctorId, scheduledAt,
+                                                              urgencyNote, durationMinutes);
+        if (!Register(appointment)) return false;
+
+        // Задача 2 (Lab13): друга, вужча подія. Register уже підняв
+        // загальну AppointmentBooked, тут додаємо сигнал про терміновість
+        // і передаємо причину в Notes посилки.
+        UrgentAppointmentBooked?.Invoke(this, new AppointmentEventArgs(
+            appointment.Id,
+            appointment.PatientId,
+            appointment.DoctorId,
+            appointment.ScheduledAt,
+            appointment.UrgencyNote));
+
+        return true;
     }
 
     // Консультація спеціаліста із темою консультації
@@ -242,7 +266,12 @@ public class AppointmentManager
     // Метод нічого не знає про Appointment — лише про те, що кожен елемент
     // масиву можна спробувати скасувати. Завтра сюди можна передати
     // масив будь-яких інших об'єктів, які підписали цей контракт.
-    public static int CancelAll(ICancellable[] items, string reason = "")
+    //
+    // Задача 2 (Lab13): метод перестав бути статичним. Подія —
+    // це член екземпляра, і статичний метод не може її підняти.
+    // Робота з контрактом ICancellable при цьому збереглася: масив
+    // як приймав будь-які «скасовувані» об'єкти, так і приймає.
+    public int CancelAll(ICancellable[] items, string reason = "")
     {
         if (items == null) return 0;
 
@@ -250,7 +279,16 @@ public class AppointmentManager
         for (int i = 0; i < items.Length; i++)
         {
             if (items[i] == null) continue;
-            if (items[i].Cancel(reason)) cancelled++;
+            if (!items[i].Cancel(reason)) continue;
+
+            cancelled++;
+
+            // Подія описує саме запис на прийом, тому піднімаємо її лише
+            // тоді, коли скасований об'єкт справді є записом
+            if (items[i] is Appointment appointment)
+            {
+                RaiseCancelled(appointment);
+            }
         }
         return cancelled;
     }
@@ -318,7 +356,14 @@ public class AppointmentManager
         {
             return false;
         }
-        return appointment.Cancel(reason);
+
+        if (!appointment.Cancel(reason))
+        {
+            return false;   // подію не піднімаємо: дія не вдалася
+        }
+
+        RaiseCancelled(appointment);
+        return true;
     }
 
     public bool Complete(int id)
@@ -328,7 +373,33 @@ public class AppointmentManager
         {
             return false;
         }
-        return appointment.Complete();
+
+        if (!appointment.Complete())
+        {
+            return false;
+        }
+
+        AppointmentCompleted?.Invoke(this, ToArgs(appointment));
+        return true;
+    }
+
+    // Скасування піднімається з двох місць — Cancel і CancelAll, —
+    // тому підняття винесено в спільний метод
+    private void RaiseCancelled(Appointment appointment)
+    {
+        AppointmentCancelled?.Invoke(this, ToArgs(appointment));
+    }
+
+    // Збирання посилки з даними запису. Для скасованого запису в Notes
+    // уже лежить причина, яку записав Appointment.Cancel.
+    private static AppointmentEventArgs ToArgs(Appointment appointment)
+    {
+        return new AppointmentEventArgs(
+            appointment.Id,
+            appointment.PatientId,
+            appointment.DoctorId,
+            appointment.ScheduledAt,
+            appointment.Notes);
     }
 
     // ---------- Вивід з іменами замість ID ----------

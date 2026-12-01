@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using ClinicApp.Events;
 using ClinicApp.Models;
 using ClinicApp.Enums;
 
@@ -25,6 +26,9 @@ public class PatientManager
     // крім Patient, і при читанні не потрібне приведення типу.
     private List<Patient> _patients = new List<Patient>();
 
+    // Задача 2 (Lab13). Реєстрація нового пацієнта — подія картотеки.
+    public event EventHandler<PatientEventArgs> PatientAdded;
+
     public int Count => _patients.Count;
 
     // Індексатор: clinic.Patients[2]. Поведінка збережена —
@@ -46,6 +50,11 @@ public class PatientManager
 
         _patients.Add(patient);
         Console.WriteLine($"Пацієнта [{patient.Id}] {patient.FullName} додано.");
+
+        // Задача 2 (Lab13): подія піднімається лише після того, як пацієнт
+        // реально опинився у списку. Повідомляти про невдалу дію не можна.
+        PatientAdded?.Invoke(this, new PatientEventArgs(patient.Id, patient.FullName));
+
         return true;
     }
 

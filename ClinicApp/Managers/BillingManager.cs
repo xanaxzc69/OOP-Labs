@@ -1,4 +1,5 @@
 using System;
+using ClinicApp.Events;
 using ClinicApp.Interfaces;
 using ClinicApp.Models;
 
@@ -12,6 +13,9 @@ public class BillingManager
 {
     // Джерело записів задається один раз у конструкторі й більше не змінюється
     private readonly AppointmentManager _appointments;
+
+    // Задача 2 (Lab13). Успішна оплата рахунку.
+    public event EventHandler<PaymentEventArgs> PaymentReceived;
 
     public BillingManager(AppointmentManager appointments)
     {
@@ -169,7 +173,18 @@ public class BillingManager
             {
                 // Працюємо через контракт, а не через конкретний тип
                 IPayable payable = appointments[i];
-                return payable.MarkPaid();
+                if (!payable.MarkPaid())
+                {
+                    return false;   // уже оплачено або скасовано — події немає
+                }
+
+                // Задача 2 (Lab13): суму беремо з самого запису, бо для
+                // термінових і спеціалістських прийомів вона рахується
+                // за власними формулами
+                PaymentReceived?.Invoke(this, new PaymentEventArgs(
+                    appointments[i].Id, appointments[i].GetCost()));
+
+                return true;
             }
         }
         return false;

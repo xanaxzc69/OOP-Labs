@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using ClinicApp.Enums;
+using ClinicApp.Events;
 using ClinicApp.Models;
 using ClinicApp.Utils;
 
@@ -16,6 +17,9 @@ namespace ClinicApp.Managers;
 public class TreatmentPlanManager
 {
     private readonly List<TreatmentPlan> _plans = new List<TreatmentPlan>();
+
+    // Задача 2 (Lab13). Завершення плану лікування.
+    public event EventHandler<TreatmentPlanEventArgs> PlanCompleted;
 
     public int Count => _plans.Count;
 
@@ -92,11 +96,22 @@ public class TreatmentPlanManager
         return plan.Activate();
     }
 
-    public bool Complete(int id)
+    // Задача 2 (Lab13): метод завершення плану тепер не лише змінює
+    // статус, а й повідомляє про це всіх зацікавлених
+    public bool Complete(int planId)
     {
-        TreatmentPlan plan = GetById(id);
+        TreatmentPlan plan = GetById(planId);
         if (plan == null) return false;
-        return plan.Complete();
+
+        if (!plan.Complete())
+        {
+            return false;   // план уже завершений або скасований
+        }
+
+        PlanCompleted?.Invoke(this, new TreatmentPlanEventArgs(
+            plan.Id, plan.PatientId, plan.Diagnosis));
+
+        return true;
     }
 
     public bool Cancel(int id)

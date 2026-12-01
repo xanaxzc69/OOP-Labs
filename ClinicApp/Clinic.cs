@@ -60,6 +60,29 @@ public class Clinic
         // this передається останнім: на цей момент усі менеджери вже створені
         Exporter = new ClinicExporter(this);
         Session = new SessionManager();
+
+        // Задача 2 (Lab13): підписка — остання дія конструктора.
+        // Раніше неможливо: менеджери й журнал ще не створені.
+        SubscribeEvents();
+    }
+
+    // ===== Задача 2 (Lab13). Єдине місце, де збираються всі підписки =====
+    //
+    // Клініка — оркестратор: вона знає про всі менеджери й вирішує, хто
+    // на що підписаний. Менеджери між собою не знайомі й нічого не знають
+    // про журнал, а Program.cs більше не зобов'язаний нічого логувати.
+    private void SubscribeEvents()
+    {
+        Patients.PatientAdded += Logger.OnPatientAdded;
+
+        Appointments.AppointmentBooked += Logger.OnAppointmentBooked;
+        Appointments.UrgentAppointmentBooked += Logger.OnUrgentAppointmentBooked;
+        Appointments.AppointmentCancelled += Logger.OnAppointmentCancelled;
+        Appointments.AppointmentCompleted += Logger.OnAppointmentCompleted;
+
+        Billing.PaymentReceived += Logger.OnPaymentReceived;
+
+        TreatmentPlans.PlanCompleted += Logger.OnPlanCompleted;
     }
 
     // Розклад на конкретну дату
