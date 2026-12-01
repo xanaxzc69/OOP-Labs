@@ -504,6 +504,11 @@ class Program
             if (inputClosed) return;
             if (choice == "0")
             {
+                // Задача 4 (Lab13): підсумок подій показуємо і зберігаємо
+                // перед збереженням сесії
+                clinic.Tracker.PrintSummary();
+                clinic.Tracker.SaveSummary();
+
                 // Задача 4 (Lab12): вихід — єдиний момент, коли має сенс
                 // запропонувати зберегти те, що користувач наробив за сеанс
                 TrySaveSession();

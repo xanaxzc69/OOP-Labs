@@ -48,6 +48,10 @@ public class Clinic
     // підписник — жоден менеджер про нього не знає.
     public PatientPassportWriter Passport { get; }
 
+    // Задача 4 (Lab13): статистика подій за сеанс. Отримує клініку,
+    // бо реагуючи на скасування, заглядає в чергу очікування.
+    public SessionEventTracker Tracker { get; }
+
     public Clinic(string name)
     {
         Name = name;
@@ -65,6 +69,7 @@ public class Clinic
         Exporter = new ClinicExporter(this);
         Session = new SessionManager();
         Passport = new PatientPassportWriter(this);
+        Tracker = new SessionEventTracker(this);
 
         // Задача 2 (Lab13): підписка — остання дія конструктора.
         // Раніше неможливо: менеджери й журнал ще не створені.
@@ -95,6 +100,16 @@ public class Clinic
         Patients.PatientAdded += Passport.OnPatientAdded;
         Appointments.AppointmentCompleted += Passport.OnAppointmentCompleted;
         TreatmentPlans.PlanCompleted += Passport.OnPlanCompleted;
+
+        // Задача 4 (Lab13): третій слухач на ті самі події. Жоден із
+        // трьох не знає про існування двох інших.
+        Patients.PatientAdded += Tracker.OnPatientAdded;
+        Appointments.AppointmentBooked += Tracker.OnAppointmentBooked;
+        Appointments.UrgentAppointmentBooked += Tracker.OnUrgentAppointmentBooked;
+        Appointments.AppointmentCancelled += Tracker.OnAppointmentCancelled;
+        Appointments.AppointmentCompleted += Tracker.OnAppointmentCompleted;
+        Billing.PaymentReceived += Tracker.OnPaymentReceived;
+        TreatmentPlans.PlanCompleted += Tracker.OnPlanCompleted;
     }
 
     // Розклад на конкретну дату
