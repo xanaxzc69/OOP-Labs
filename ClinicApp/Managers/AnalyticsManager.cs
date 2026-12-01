@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using ClinicApp.Models;
 
 namespace ClinicApp.Managers;
@@ -9,13 +10,12 @@ namespace ClinicApp.Managers;
 // Джерела даних менеджер не створює, а отримує ззовні через конструктор:
 // він лише читає вже наявні записи, лікарів і пацієнтів.
 //
-// Ключова ідея задачі — ЛІНИВЕ обчислення через yield return.
-// Звичайний метод, що повертає DoctorStats[], мусив би спершу порахувати
-// статистику ВСІХ лікарів, скласти масив і лише потім віддати його.
-// Метод з yield return повертає IEnumerable<DoctorStats> і працює інакше:
-// він рахує статистику одного лікаря, одразу віддає її в цикл foreach
-// і зупиняється до наступного запиту. Якщо перебір перервати після
-// десятого лікаря, статистика решти не обчислюватиметься взагалі.
+// Задача 1 (Lab14). Обидва методи статистики переписані з вкладених
+// циклів на LINQ. Лінивість, заради якої в Лабі 10 використовувався
+// yield return, нікуди не зникла: Select теж повертає послідовність,
+// яка обчислюється поелементно під час перебору. Різниця лише в тому,
+// що тепер у коді видно, ЩО рахується, а не як влаштований перебір.
+
 public class AnalyticsManager
 {
     private readonly AppointmentManager _appointments;
@@ -36,82 +36,74 @@ public class AnalyticsManager
     // тоді, коли починається foreach, і щоразу зупиняється на yield return.
     public IEnumerable<DoctorStats> ComputeDoctorStats()
     {
-        foreach (Doctor doctor in _doctors.GetAll())
+        // Задача 1 (Lab14). Той самий алгоритм, записаний декларативно.
+        //
+        // Раніше тут був вкладений цикл із трьома тимчасовими змінними
+        // (лічильник, сума, максимум). Тепер кожна з них — окремий
+        // оператор: Count(), Sum(), Max(). Код описує ЩО порахувати,
+        // а не ЯК перебирати.
+        //
+        // Масив прийомів дістаємо ОДИН раз, до Select. Якби GetAll()
+        // стояв усередині лямбди, він виконувався б заново для кожного
+        // лікаря — на сотні лікарів це сотні повних проходів по базі.
+        Appointment[] all = _appointments.GetAll();
+
+        return _doctors.GetAll().Select(d =>
         {
-            Appointment[] doctorAppointments = _appointments.GetByDoctor(doctor.Id);
+            // Проміжна змінна потрібна тому, що відібрані прийоми
+            // використовуються тричі. Без ToArray() послідовність
+            // перебиралася б заново на кожен агрегат.
+            //
+            // Скасовані прийоми не відбулися — відсіюємо їх тут,
+            // як і до рефакторингу.
+            Appointment[] active = all
+                .Where(a => a.DoctorId == d.Id && !a.IsCancelled)
+                .ToArray();
 
-            int count = 0;
-            decimal revenue = 0m;
-            // Для лікаря без жодного прийому дати не існує, тому починаємо
-            // з DateTime.MinValue — знімок потім покаже прочерк замість дати
-            DateTime lastDate = DateTime.MinValue;
-
-            foreach (Appointment appointment in doctorAppointments)
-            {
-                // Скасовані прийоми не відбулися: ані в навантаження,
-                // ані у виручку вони не йдуть
-                if (appointment.IsCancelled) continue;
-
-                count++;
-                revenue += appointment.GetCost();
-
-                if (appointment.ScheduledAt > lastDate)
-                {
-                    lastDate = appointment.ScheduledAt;
-                }
-            }
-
-            // Лікарі без прийомів теж потрапляють у звіт — із нулями.
-            // Якби ми їх пропускали, у списку «хто скільки працює»
-            // зникли б саме ті, хто не працює зовсім.
-            yield return new DoctorStats(doctor.Id, doctor.FullName, count, revenue, lastDate);
-        }
+            return new DoctorStats(
+                d.Id,
+                d.FullName,
+                active.Count(),
+                active.Sum(a => a.GetCost()),
+                // Max() на порожній послідовності кидає виняток, тому
+                // для лікаря без прийомів віддаємо DateTime.MinValue —
+                // рівно те саме значення, що було в циклі
+                active.Any() ? active.Max(a => a.ScheduledAt) : DateTime.MinValue);
+        });
     }
 
     // ---------- Статистика пацієнтів ----------
 
     public IEnumerable<PatientStats> ComputePatientStats()
     {
-        foreach (Patient patient in _patients.GetAll())
+        Appointment[] all = _appointments.GetAll();
+
+        return _patients.GetAll().Select(p =>
         {
-            Appointment[] patientAppointments = _appointments.GetByPatient(patient.Id);
+            Appointment[] active = all
+                .Where(a => a.PatientId == p.Id && !a.IsCancelled)
+                .ToArray();
 
-            int visits = 0;
-            decimal spent = 0m;
-            DateTime lastVisit = DateTime.MinValue;
-
-            foreach (Appointment appointment in patientAppointments)
-            {
-                if (appointment.IsCancelled) continue;
-
-                visits++;
-                spent += appointment.GetCost();
-
-                if (appointment.ScheduledAt > lastVisit)
-                {
-                    lastVisit = appointment.ScheduledAt;
-                }
-            }
-
-            yield return new PatientStats(patient.Id, patient.FullName, visits, spent, lastVisit);
-        }
+            return new PatientStats(
+                p.Id,
+                p.FullName,
+                active.Count(),
+                active.Sum(a => a.GetCost()),
+                active.Any() ? active.Max(a => a.ScheduledAt) : DateTime.MinValue);
+        });
     }
 
     // ---------- Демонстрація лінивості ----------
 
-    // Метод бере лише перші skipAfter елементів послідовності й на цьому
-    // перериває перебір. Решта об'єктів DoctorStats не створюється взагалі —
-    // саме в цьому практична користь yield return на великих обсягах даних.
+    // Задача 1 (Lab14): цикл із break замінено на Take.
+    //
+    // Поведінка та сама: Take(n) теж припиняє перебір, щойно набрав
+    // потрібну кількість, тому статистика решти лікарів не
+    // обчислюється взагалі. Але намір тепер видно з першого погляду.
     public List<DoctorStats> TakeTopDoctors(int howMany)
     {
-        List<DoctorStats> result = new List<DoctorStats>();
-        if (howMany <= 0) return result;
+        if (howMany <= 0) return new List<DoctorStats>();
 
-        foreach (DoctorStats stats in ComputeDoctorStats())
-        {
-            result.Add(stats);
-            if (result.Count == howMany) break;   // перебір зупиняється тут
-        }
-        return result;
+        return ComputeDoctorStats().Take(howMany).ToList();
     }
 }
