@@ -1,4 +1,5 @@
 using System;
+using ClinicApp.Events;
 using ClinicApp.Interfaces;
 using ClinicApp.Models;
 
@@ -16,6 +17,18 @@ public class AppointmentManager
 
     private PatientManager _patients;
     private DoctorManager _doctors;
+
+    // ---------- Задача 1 (Lab13). Подія ----------
+    //
+    // Менеджер більше не зобов'язаний знати, кого цікавить створення
+    // запису. Він лише оголошує: «це сталося». Хто завгодно може
+    // підписатися через += і відписатися через -=, нічого не змінюючи
+    // в самому менеджері.
+    //
+    // Слово event робить поле захищеним: ззовні класу дозволені лише
+    // += і -=. Присвоїти = null або викликати подію напряму не можна,
+    // тому випадково стерти всіх підписників неможливо.
+    public event EventHandler<AppointmentEventArgs> AppointmentBooked;
 
     public int Count => _count;
 
@@ -97,7 +110,30 @@ public class AppointmentManager
         Console.WriteLine($"Запис [{appointment.Id}] створено: {appointment.GetDescription()} | " +
                           $"{patient.FullName} → {doctor.FullName} о " +
                           $"{appointment.ScheduledAt.ToString("dd.MM.yyyy HH:mm")} | {appointment.GetCost()} грн");
+
+        // Задача 1 (Lab13): подія піднімається саме тут, бо Register —
+        // спільна точка для Book, BookUrgent і BookSpecialist. Один виклик
+        // покриває всі три види прийому, і лише після успішного створення.
+        RaiseAppointmentBooked(appointment);
+
         return true;
+    }
+
+    // Безпечне підняття події.
+    //
+    // ?.Invoke — це перевірка «чи є хоч один підписник» і виклик в одному
+    // операторі. Без знака питання подія без підписників дорівнює null,
+    // і виклик впав би з NullReferenceException.
+    //
+    // sender — це об'єкт, який підняв подію, тобто сам менеджер (this).
+    private void RaiseAppointmentBooked(Appointment appointment)
+    {
+        AppointmentBooked?.Invoke(this, new AppointmentEventArgs(
+            appointment.Id,
+            appointment.PatientId,
+            appointment.DoctorId,
+            appointment.ScheduledAt,
+            appointment.Notes));
     }
 
     // ---------- Пошук ----------

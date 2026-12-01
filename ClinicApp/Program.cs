@@ -4,6 +4,7 @@ using System.Globalization;
 using System.Text;
 using ClinicApp.Comparators;
 using ClinicApp.Enums;
+using ClinicApp.Events;
 using ClinicApp.Interfaces;
 using ClinicApp.Managers;
 using ClinicApp.Models;
@@ -32,6 +33,11 @@ class Program
             Console.InputEncoding = Encoding.UTF8;
 
         Console.WriteLine($"=== {clinic.Name} ===");
+
+        // Задача 1 (Lab13): підписуємося ДО створення початкових даних,
+        // інакше записи з SeedAppointments пройдуть повз обробник
+        clinic.Appointments.AppointmentBooked += OnAppointmentBookedConsole;
+
         SeedPatients();
         SeedDoctors();
         SeedAppointments();
@@ -53,6 +59,18 @@ class Program
         MainMenu();
 
         Console.WriteLine("До побачення!");
+    }
+
+    // ===== Задача 1 (Lab13). Перший підписник =====
+    //
+    // Звичайний метод із сигнатурою, яку вимагає EventHandler<T>:
+    // (object sender, T e). Меню його ніде не викликає — рядок
+    // з'являється сам, щойно менеджер підніме подію.
+    static void OnAppointmentBookedConsole(object sender, AppointmentEventArgs e)
+    {
+        Console.WriteLine($"[EVENT] Запис #{e.AppointmentId} створено: " +
+                          $"пацієнт #{e.PatientId} → лікар #{e.DoctorId}, " +
+                          $"{e.ScheduledAt.ToString("dd.MM.yyyy HH:mm")}");
     }
 
     // ===== Початкові дані =====
