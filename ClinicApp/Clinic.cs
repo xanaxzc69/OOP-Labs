@@ -41,6 +41,9 @@ public class Clinic
     // тому має доступ до всіх менеджерів і складає звіт з актуальних даних.
     public ClinicExporter Exporter { get; }
 
+    // Задача 4 (Lab12): збереження картотеки між запусками програми.
+    public SessionManager Session { get; }
+
     public Clinic(string name)
     {
         Name = name;
@@ -56,6 +59,7 @@ public class Clinic
         Logger = new ClinicLogger();
         // this передається останнім: на цей момент усі менеджери вже створені
         Exporter = new ClinicExporter(this);
+        Session = new SessionManager();
     }
 
     // Розклад на конкретну дату

@@ -47,6 +47,9 @@ class Program
         DemoVipDiscount();
         DemoRepository();
         SeedTreatmentPlans();
+        // Задача 4 (Lab12): питаємо про сесію вже після початкових даних,
+        // щоб перевірка на дублікати мала з чим порівнювати
+        TryLoadSession();
         MainMenu();
 
         Console.WriteLine("До побачення!");
@@ -480,7 +483,14 @@ class Program
             Console.WriteLine("11. Розклад на дату — прийоми на обраний день");
             Console.WriteLine("0. Вихід");
             string choice = ReadText("Ваш вибір: ");
-            if (inputClosed || choice == "0") return;
+            if (inputClosed) return;
+            if (choice == "0")
+            {
+                // Задача 4 (Lab12): вихід — єдиний момент, коли має сенс
+                // запропонувати зберегти те, що користувач наробив за сеанс
+                TrySaveSession();
+                return;
+            }
 
             if (choice == "1") PatientsMenu();
             else if (choice == "2") DoctorsMenu();
@@ -495,6 +505,40 @@ class Program
             else if (choice == "11") ScheduleMenu();
             else Console.WriteLine("Невідомий пункт меню.");
         }
+    }
+
+    // ===== Задача 4 (Lab12). Робота з сесією =====
+
+    static void TryLoadSession()
+    {
+        if (!clinic.Session.Exists()) return;
+
+        Console.WriteLine();
+        if (!AskYesNo("Знайдено збережену сесію. Завантажити? (y/n): ")) return;
+
+        int loaded = clinic.Session.Load(clinic);
+        Console.WriteLine($"Завантажено {loaded} пацієнтів.");
+        clinic.Logger.LogInfo($"Завантажено сесію: {loaded} пацієнтів");
+    }
+
+    static void TrySaveSession()
+    {
+        if (inputClosed) return;
+        if (!AskYesNo("Зберегти сесію? (y/n): ")) return;
+
+        clinic.Session.Save(clinic);
+        Console.WriteLine("Сесію збережено.");
+        clinic.Logger.LogInfo($"Сесію збережено: {clinic.Patients.Count} пацієнтів");
+    }
+
+    // Приймає і латинську y, і українську т — користувач може не перемикати розкладку
+    static bool AskYesNo(string prompt)
+    {
+        string answer = ReadText(prompt);
+        if (inputClosed || answer.Length == 0) return false;
+
+        char first = char.ToLower(answer[0]);
+        return first == 'y' || first == 'т';
     }
 
     // ===== Задача 1 (Lab12). Підменю «Файли» =====
