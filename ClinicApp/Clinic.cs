@@ -33,6 +33,10 @@ public class Clinic
     // через ModelValidator, тому в клініку потрапляють лише коректні записи.
     public TreatmentPlanManager TreatmentPlans { get; }
 
+    // Задача 1 (Lab12): журнал подій. Один екземпляр на всю клініку —
+    // усі частини програми пишуть в один і той самий файл.
+    public ClinicLogger Logger { get; }
+
     public Clinic(string name)
     {
         Name = name;
@@ -45,6 +49,7 @@ public class Clinic
         WaitingRoom = new WaitingQueue<Patient>();
         Analytics = new AnalyticsManager(Appointments, Doctors, Patients);
         TreatmentPlans = new TreatmentPlanManager();
+        Logger = new ClinicLogger();
     }
 
     // Розклад на конкретну дату

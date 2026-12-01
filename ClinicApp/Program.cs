@@ -476,7 +476,8 @@ class Program
             Console.WriteLine("7. Звіт клініки — зведена статистика");
             Console.WriteLine("8. Аналітика — рейтинги лікарів і пацієнтів");
             Console.WriteLine("9. Плани лікування — рефлексія, атрибути");
-            Console.WriteLine("10. Розклад на дату — прийоми на обраний день");
+            Console.WriteLine("10. Файли — журнал, звіти, імпорт, сесія");
+            Console.WriteLine("11. Розклад на дату — прийоми на обраний день");
             Console.WriteLine("0. Вихід");
             string choice = ReadText("Ваш вибір: ");
             if (inputClosed || choice == "0") return;
@@ -490,8 +491,55 @@ class Program
             else if (choice == "7") clinic.GenerateReport();
             else if (choice == "8") AnalyticsMenu(clinic);
             else if (choice == "9") TreatmentPlansMenu(clinic);
-            else if (choice == "10") ScheduleMenu();
+            else if (choice == "10") FilesMenu();
+            else if (choice == "11") ScheduleMenu();
             else Console.WriteLine("Невідомий пункт меню.");
+        }
+    }
+
+    // ===== Задача 1 (Lab12). Підменю «Файли» =====
+    //
+    // Усе, що стосується роботи з файлами, зібрано в одному місці:
+    // перегляд журналу і його очищення.
+    static void FilesMenu()
+    {
+        while (true)
+        {
+            Console.WriteLine();
+            Console.WriteLine("--- Файли ---");
+            Console.WriteLine("1. Останні рядки лога");
+            Console.WriteLine("2. Очистити лог");
+            Console.WriteLine("0. Назад");
+            string choice = ReadText("Ваш вибір: ");
+            if (inputClosed || choice == "0") return;
+
+            if (choice == "1")
+            {
+                int? n = ReadInt("Скільки останніх рядків показати: ");
+                if (n == null) continue;
+
+                string[] lines = clinic.Logger.GetLastLines(n.Value);
+                if (lines.Length == 0)
+                {
+                    Console.WriteLine("Журнал порожній або ще не створений.");
+                    continue;
+                }
+
+                Console.WriteLine($"--- {clinic.Logger.LogPath}: останні {lines.Length} рядків ---");
+                for (int i = 0; i < lines.Length; i++)
+                {
+                    Console.WriteLine(lines[i]);
+                }
+            }
+            else if (choice == "2")
+            {
+                clinic.Logger.Clear();
+                Console.WriteLine("Журнал очищено.");
+            }
+            else
+            {
+                Console.WriteLine("Невідомий пункт меню.");
+            }
         }
     }
 
@@ -894,14 +942,18 @@ class Program
                     Patient patient = new Patient(firstName, lastName, dob.Value, bloodType.Value, phone);
                     patient.Email = email;
                     clinic.Patients.Add(patient);
+                    // Задача 1 (Lab12): успішна дія користувача йде в журнал
+                    clinic.Logger.LogInfo($"Додано пацієнта #{patient.Id}: {patient.FullName}");
                 }
                 catch (ArgumentOutOfRangeException ex)
                 {
                     Console.WriteLine("Помилка: " + ex.Message);
+                    clinic.Logger.LogWarning("Помилка введення (пацієнт): " + ex.Message);
                 }
                 catch (ArgumentException ex)
                 {
                     Console.WriteLine("Помилка: " + ex.Message);
+                    clinic.Logger.LogWarning("Помилка введення (пацієнт): " + ex.Message);
                 }
             }
             else if (choice == "3")
@@ -1059,14 +1111,17 @@ class Program
             Doctor doctor = new Doctor(firstName, lastName, speciality.Value, license, phone);
             doctor.Schedule = new WorkSchedule(start.Value, end.Value);
             clinic.Doctors.Add(doctor);
+            clinic.Logger.LogInfo($"Додано лікаря #{doctor.Id}: {doctor.FullName}");
         }
         catch (ArgumentOutOfRangeException ex)
         {
             Console.WriteLine("Помилка: " + ex.Message);
+            clinic.Logger.LogWarning("Помилка введення (лікар): " + ex.Message);
         }
         catch (ArgumentException ex)
         {
             Console.WriteLine("Помилка: " + ex.Message);
+            clinic.Logger.LogWarning("Помилка введення (лікар): " + ex.Message);
         }
     }
 
@@ -1119,16 +1174,22 @@ class Program
                 // Задача 4: тривалість <= 0 кине виняток із сеттера Appointment
                 try
                 {
-                    clinic.Appointments.Book(patientId.Value, doctorId.Value,
-                                             date.Value.AddHours(hour.Value), duration.Value);
+                    bool booked = clinic.Appointments.Book(patientId.Value, doctorId.Value,
+                                                           date.Value.AddHours(hour.Value), duration.Value);
+                    if (booked)
+                        clinic.Logger.LogInfo($"Запис створено: пацієнт #{patientId.Value} -> лікар #{doctorId.Value}");
+                    else
+                        clinic.Logger.LogWarning($"Запис не створено: пацієнт #{patientId.Value} або лікар #{doctorId.Value} не існує");
                 }
                 catch (ArgumentOutOfRangeException ex)
                 {
                     Console.WriteLine("Помилка: " + ex.Message);
+                    clinic.Logger.LogWarning("Помилка введення (запис): " + ex.Message);
                 }
                 catch (ArgumentException ex)
                 {
                     Console.WriteLine("Помилка: " + ex.Message);
+                    clinic.Logger.LogWarning("Помилка введення (запис): " + ex.Message);
                 }
             }
             else if (choice == "3")
@@ -1137,18 +1198,30 @@ class Program
                 if (id == null) continue;
                 string reason = ReadText("Причина (можна пропустити): ");
                 if (clinic.Appointments.Cancel(id.Value, reason))
+                {
                     Console.WriteLine("Запис скасовано.");
+                    clinic.Logger.LogInfo($"Запис #{id.Value} скасовано. Причина: {(reason.Length == 0 ? "не вказана" : reason)}");
+                }
                 else
+                {
                     Console.WriteLine("Неможливо: запис не знайдено або він уже не Scheduled.");
+                    clinic.Logger.LogWarning($"Не вдалося скасувати запис #{id.Value}");
+                }
             }
             else if (choice == "4")
             {
                 int? id = ReadInt("ID запису: ");
                 if (id == null) continue;
                 if (clinic.Appointments.Complete(id.Value))
+                {
                     Console.WriteLine("Прийом завершено.");
+                    clinic.Logger.LogInfo($"Прийом #{id.Value} завершено");
+                }
                 else
+                {
                     Console.WriteLine("Неможливо: запис не знайдено або він уже не Scheduled.");
+                    clinic.Logger.LogWarning($"Не вдалося завершити запис #{id.Value}");
+                }
             }
             else if (choice == "5")
             {
@@ -1435,9 +1508,15 @@ class Program
                 int? id = ReadInt("Номер запису: ");
                 if (id == null) continue;
                 if (clinic.Billing.Pay(id.Value))
+                {
                     Console.WriteLine("Запис оплачено.");
+                    clinic.Logger.LogInfo($"Оплата запису #{id.Value}");
+                }
                 else
+                {
                     Console.WriteLine("Неможливо: запису немає, він уже оплачений або скасований.");
+                    clinic.Logger.LogWarning($"Не вдалося оплатити запис #{id.Value}");
+                }
             }
             else if (choice == "4")
             {
