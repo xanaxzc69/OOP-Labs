@@ -37,6 +37,10 @@ public class Clinic
     // усі частини програми пишуть в один і той самий файл.
     public ClinicLogger Logger { get; }
 
+    // Задача 2 (Lab12): експорт звітів у файли. Отримує саму клініку,
+    // тому має доступ до всіх менеджерів і складає звіт з актуальних даних.
+    public ClinicExporter Exporter { get; }
+
     public Clinic(string name)
     {
         Name = name;
@@ -50,6 +54,8 @@ public class Clinic
         Analytics = new AnalyticsManager(Appointments, Doctors, Patients);
         TreatmentPlans = new TreatmentPlanManager();
         Logger = new ClinicLogger();
+        // this передається останнім: на цей момент усі менеджери вже створені
+        Exporter = new ClinicExporter(this);
     }
 
     // Розклад на конкретну дату

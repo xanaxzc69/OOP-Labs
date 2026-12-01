@@ -509,6 +509,7 @@ class Program
             Console.WriteLine("--- Файли ---");
             Console.WriteLine("1. Останні рядки лога");
             Console.WriteLine("2. Очистити лог");
+            Console.WriteLine("3. Експортувати всі звіти");
             Console.WriteLine("0. Назад");
             string choice = ReadText("Ваш вибір: ");
             if (inputClosed || choice == "0") return;
@@ -535,6 +536,17 @@ class Program
             {
                 clinic.Logger.Clear();
                 Console.WriteLine("Журнал очищено.");
+            }
+            else if (choice == "3")
+            {
+                // Задача 2 (Lab12): користувач має дізнатися, куди збережено файли
+                string[] paths = clinic.Exporter.ExportAll();
+                Console.WriteLine("Звіти збережено:");
+                for (int i = 0; i < paths.Length; i++)
+                {
+                    Console.WriteLine($"  {i + 1}. {paths[i]}");
+                }
+                clinic.Logger.LogInfo($"Експортовано звітів: {paths.Length}");
             }
             else
             {
