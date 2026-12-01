@@ -510,6 +510,7 @@ class Program
             Console.WriteLine("1. Останні рядки лога");
             Console.WriteLine("2. Очистити лог");
             Console.WriteLine("3. Експортувати всі звіти");
+            Console.WriteLine("4. Імпорт пацієнтів з CSV");
             Console.WriteLine("0. Назад");
             string choice = ReadText("Ваш вибір: ");
             if (inputClosed || choice == "0") return;
@@ -547,6 +548,17 @@ class Program
                     Console.WriteLine($"  {i + 1}. {paths[i]}");
                 }
                 clinic.Logger.LogInfo($"Експортовано звітів: {paths.Length}");
+            }
+            else if (choice == "4")
+            {
+                // Задача 3 (Lab12): імпорт не зупиняється на першій помилці,
+                // тому користувач одразу бачить повний перелік проблемних рядків
+                string filePath = ReadText("Шлях до CSV-файлу: ");
+                if (inputClosed) return;
+
+                ImportResult result = CsvImporter.ImportPatients(clinic, filePath);
+                result.Print();
+                clinic.Logger.LogInfo($"Імпорт з «{filePath}»: додано {result.Imported}, пропущено {result.Skipped}");
             }
             else
             {
