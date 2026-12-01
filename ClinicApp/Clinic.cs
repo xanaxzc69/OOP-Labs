@@ -44,6 +44,10 @@ public class Clinic
     // Задача 4 (Lab12): збереження картотеки між запусками програми.
     public SessionManager Session { get; }
 
+    // Задача 3 (Lab13): генератор паспортів пацієнтів. Працює лише як
+    // підписник — жоден менеджер про нього не знає.
+    public PatientPassportWriter Passport { get; }
+
     public Clinic(string name)
     {
         Name = name;
@@ -60,6 +64,7 @@ public class Clinic
         // this передається останнім: на цей момент усі менеджери вже створені
         Exporter = new ClinicExporter(this);
         Session = new SessionManager();
+        Passport = new PatientPassportWriter(this);
 
         // Задача 2 (Lab13): підписка — остання дія конструктора.
         // Раніше неможливо: менеджери й журнал ще не створені.
@@ -83,6 +88,13 @@ public class Clinic
         Billing.PaymentReceived += Logger.OnPaymentReceived;
 
         TreatmentPlans.PlanCompleted += Logger.OnPlanCompleted;
+
+        // Задача 3 (Lab13): другий слухач на вже наявні події.
+        // Одна подія може мати скільки завгодно підписників, і вони
+        // нічого не знають один про одного.
+        Patients.PatientAdded += Passport.OnPatientAdded;
+        Appointments.AppointmentCompleted += Passport.OnAppointmentCompleted;
+        TreatmentPlans.PlanCompleted += Passport.OnPlanCompleted;
     }
 
     // Розклад на конкретну дату
