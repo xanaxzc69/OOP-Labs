@@ -52,6 +52,10 @@ public class Clinic
     // бо реагуючи на скасування, заглядає в чергу очікування.
     public SessionEventTracker Tracker { get; }
 
+    // Задача 4 (Lab14): звіти через LINQ. Джерела даних ті самі, що
+    // й в аналітики, — три менеджери.
+    public ReportManager Reports { get; }
+
     public Clinic(string name)
     {
         Name = name;
@@ -70,6 +74,7 @@ public class Clinic
         Session = new SessionManager();
         Passport = new PatientPassportWriter(this);
         Tracker = new SessionEventTracker(this);
+        Reports = new ReportManager(Appointments, Doctors, Patients);
 
         // Задача 2 (Lab13): підписка — остання дія конструктора.
         // Раніше неможливо: менеджери й журнал ще не створені.

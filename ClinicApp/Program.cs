@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Linq;
 using System.Text;
 using ClinicApp.Comparators;
 using ClinicApp.Enums;
@@ -498,7 +499,8 @@ class Program
             Console.WriteLine("8. Аналітика — рейтинги лікарів і пацієнтів");
             Console.WriteLine("9. Плани лікування — рефлексія, атрибути");
             Console.WriteLine("10. Файли — журнал, звіти, імпорт, сесія");
-            Console.WriteLine("11. Розклад на дату — прийоми на обраний день");
+            Console.WriteLine("11. Звіти — запити LINQ по клініці");
+            Console.WriteLine("12. Розклад на дату — прийоми на обраний день");
             Console.WriteLine("0. Вихід");
             string choice = ReadText("Ваш вибір: ");
             if (inputClosed) return;
@@ -525,8 +527,124 @@ class Program
             else if (choice == "8") AnalyticsMenu(clinic);
             else if (choice == "9") TreatmentPlansMenu(clinic);
             else if (choice == "10") FilesMenu();
-            else if (choice == "11") ScheduleMenu();
+            else if (choice == "11") ReportsMenu(clinic);
+            else if (choice == "12") ScheduleMenu();
             else Console.WriteLine("Невідомий пункт меню.");
+        }
+    }
+
+    // ===== Задача 4 (Lab14). Підменю «Звіти» =====
+    //
+    // Меню нічого не рахує саме: уся робота — у ReportManager.
+    // Тут лише запит параметрів, виклик потрібного звіту і вивід
+    // у читабельному для людини вигляді.
+    static void ReportsMenu(Clinic clinic)
+    {
+        while (true)
+        {
+            Console.WriteLine();
+            Console.WriteLine("--- Звіти ---");
+            Console.WriteLine("1. Спеціальності");
+            Console.WriteLine("2. Найзавантаженіший лікар");
+            Console.WriteLine("3. Пацієнти з кількома візитами");
+            Console.WriteLine("4. Топ-3 лікарів за виручкою");
+            Console.WriteLine("5. Чи є термінові записи");
+            Console.WriteLine("6. Активні спеціальності");
+            Console.WriteLine("7. Виручка по місяцях");
+            Console.WriteLine("8. Назад");
+            string choice = ReadText("Оберіть: ");
+            if (inputClosed || choice == "8" || choice == "0") return;
+
+            if (choice == "1")
+            {
+                List<SpecialityReport> rows = clinic.Reports.GetSpecialityStats().ToList();
+                if (rows.Count == 0)
+                {
+                    Console.WriteLine("Лікарів у системі ще немає, тому звіт порожній.");
+                    continue;
+                }
+                for (int i = 0; i < rows.Count; i++)
+                {
+                    Console.WriteLine($"  {i + 1}. {rows[i]}");
+                }
+            }
+            else if (choice == "2")
+            {
+                string name = clinic.Reports.FindBusiestDoctorName();
+                if (name == null)
+                    Console.WriteLine("Немає лікарів.");
+                else
+                    Console.WriteLine($"Найзавантаженіший лікар: {name}");
+            }
+            else if (choice == "3")
+            {
+                int? minVisits = ReadInt("Мінімальна кількість візитів: ");
+                if (minVisits == null) continue;
+
+                List<string> names = clinic.Reports.GetPatientsWithMultipleVisits(minVisits.Value).ToList();
+                if (names.Count == 0)
+                {
+                    Console.WriteLine($"Пацієнтів із щонайменше {minVisits.Value} візитами немає.");
+                    continue;
+                }
+                for (int i = 0; i < names.Count; i++)
+                {
+                    Console.WriteLine($"  {i + 1}. {names[i]}");
+                }
+            }
+            else if (choice == "4")
+            {
+                List<DoctorStats> top = clinic.Reports.GetTopEarners(3).ToList();
+                if (top.Count == 0)
+                {
+                    Console.WriteLine("Немає лікарів.");
+                    continue;
+                }
+                for (int i = 0; i < top.Count; i++)
+                {
+                    Console.WriteLine($"  {i + 1}. {top[i].DoctorName} — {top[i].TotalRevenue.ToString("F2")} грн");
+                }
+            }
+            else if (choice == "5")
+            {
+                Console.WriteLine(clinic.Reports.HasAnyUrgentAppointments()
+                    ? "Термінові записи: Так"
+                    : "Термінові записи: Ні");
+            }
+            else if (choice == "6")
+            {
+                List<Speciality> specialities = clinic.Reports.GetActiveSpecialities().ToList();
+                if (specialities.Count == 0)
+                {
+                    Console.WriteLine("Немає жодного лікаря, тому й спеціальностей немає.");
+                    continue;
+                }
+                for (int i = 0; i < specialities.Count; i++)
+                {
+                    Console.WriteLine($"  {i + 1}. {ClinicFormatter.FormatSpeciality(specialities[i])}");
+                }
+            }
+            else if (choice == "7")
+            {
+                List<(int Year, int Month, decimal Total)> months =
+                    clinic.Reports.GetMonthlyRevenue().ToList();
+
+                if (months.Count == 0)
+                {
+                    Console.WriteLine("Жодного нескасованого прийому ще немає.");
+                    continue;
+                }
+                for (int i = 0; i < months.Count; i++)
+                {
+                    // Month.ToString("D2") дає двоцифровий місяць: 05, а не 5
+                    Console.WriteLine($"  {months[i].Year}/{months[i].Month.ToString("D2")} — " +
+                                      $"{months[i].Total.ToString("F2")} грн");
+                }
+            }
+            else
+            {
+                Console.WriteLine("Невідомий пункт меню.");
+            }
         }
     }
 
